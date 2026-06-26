@@ -2,7 +2,7 @@
   "name": "亲子事务日历",
   "short_name": "事务日历",
   "description": "适合兴趣班、家庭安排、出行、作业、提醒等不固定日期事务的月历工具。",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f5f7fb",
@@ -33,5 +33,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./"
 }

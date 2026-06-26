@@ -691,7 +691,7 @@
           <button id="exportPngBtn">导出本月图片</button>
           <button id="printPdfBtn">打印 / PDF</button>
           <button id="backupBtn">备份数据</button>
-          <button id="installPwaBtn" class="pwa-install hidden">安装到桌面</button>
+          <button id="installPwaBtn" class="pwa-install">安装 / 添加到桌面</button>
           <label class="file-btn" for="restoreInput">导入数据</label>
           <input id="restoreInput" type="file" accept="application/json,.json" class="hidden" />
         </div>
@@ -979,38 +979,80 @@
       let deferredInstallPrompt = null;
       const canUseServiceWorker = "serviceWorker" in navigator && ["http:", "https:"].includes(location.protocol);
 
+      const isStandalone = () =>
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true;
+
+      const getInstallGuide = () => {
+        const ua = navigator.userAgent || "";
+        const isIOS = /iphone|ipad|ipod/i.test(ua);
+        const isAndroid = /android/i.test(ua);
+        const isWeChat = /micromessenger/i.test(ua);
+        const isSafari = /safari/i.test(ua) && !/chrome|crios|edg|fxios/i.test(ua);
+
+        if (location.protocol === "file:") {
+          return "安装到桌面需要通过网址访问，不能直接双击本地 HTML 文件。请先部署到 GitHub Pages、Netlify、Vercel 等 HTTPS 网站后再打开。";
+        }
+
+        if (isStandalone()) {
+          return "当前已经是桌面应用模式，无需重复安装。";
+        }
+
+        if (isWeChat) {
+          return "微信内置浏览器通常不会显示 PWA 安装入口。请点击右上角菜单，选择“在浏览器打开”，再按浏览器提示添加到桌面。";
+        }
+
+        if (isIOS) {
+          return isSafari
+            ? "iPhone / iPad：点击 Safari 底部或顶部的“分享”按钮，然后选择“添加到主屏幕”。iOS 通常不会自动弹出安装按钮，需要手动添加。"
+            : "iPhone / iPad：建议复制当前网址，用 Safari 打开，然后点击“分享”按钮，选择“添加到主屏幕”。";
+        }
+
+        if (isAndroid) {
+          return "安卓手机：在 Chrome / Edge 中点击右上角三个点，选择“安装应用”或“添加到主屏幕”。如果没看到，刷新页面后等几秒再打开菜单。";
+        }
+
+        return "电脑端：Chrome / Edge 通常会在地址栏右侧显示安装图标；也可以点右上角三个点，在“保存和分享 / 应用 / 更多工具”里选择“安装此站点为应用”或“创建快捷方式”。如果仍没有，请刷新页面并确认 manifest.json、service-worker.js 和 icons 文件夹已经上传。";
+      };
+
       if (canUseServiceWorker) {
         window.addEventListener("load", () => {
           navigator.serviceWorker.register("./service-worker.js")
+            .then(() => {
+              // Service Worker 首次注册后，浏览器可能需要刷新一次才会重新评估可安装状态。
+              console.info("Service Worker 注册成功。若没有安装入口，请刷新页面后再试。");
+            })
             .catch((error) => console.warn("Service Worker 注册失败：", error));
         });
+      }
+
+      if (isStandalone()) {
+        installPwaBtn.textContent = "已添加到桌面";
+        installPwaBtn.disabled = true;
       }
 
       window.addEventListener("beforeinstallprompt", (event) => {
         event.preventDefault();
         deferredInstallPrompt = event;
-        installPwaBtn?.classList.remove("hidden");
+        installPwaBtn.textContent = "安装到桌面";
+        installPwaBtn.disabled = false;
       });
 
       installPwaBtn?.addEventListener("click", async () => {
         if (!deferredInstallPrompt) {
-          if (location.protocol === "file:") {
-            alert("安装到桌面需要通过网址访问，不能直接双击本地 HTML 文件。可以先用本目录里的部署说明，用本地服务器或 HTTPS 网站打开。");
-          } else {
-            alert("当前浏览器暂时没有开放安装按钮。你也可以使用浏览器菜单里的“添加到主屏幕 / 安装应用”。");
-          }
+          alert(getInstallGuide());
           return;
         }
 
         deferredInstallPrompt.prompt();
         await deferredInstallPrompt.userChoice;
         deferredInstallPrompt = null;
-        installPwaBtn.classList.add("hidden");
       });
 
       window.addEventListener("appinstalled", () => {
         deferredInstallPrompt = null;
-        installPwaBtn?.classList.add("hidden");
+        installPwaBtn.textContent = "已添加到桌面";
+        installPwaBtn.disabled = true;
       });
     }
 
